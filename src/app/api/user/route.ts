@@ -23,27 +23,8 @@ type ErrorResponse = {
 
 const ROUTE = '/api/user';
 
-function getLoginErrorMessage(
-    reason: "connection_error" | "invalid_credentials" | "invalid_response" | "expired",
-    client: string
-): string {
-    switch (reason) {
-        case "connection_error":
-            return "No se pudo conectar con el servicio de autenticación. Verifique que esté en ejecución.";
-        case "invalid_response":
-            return "El servicio de autenticación devolvió una respuesta inválida.";
-        case "expired":
-            return "La sesión devuelta por el servicio de autenticación ya expiró.";
-        default:
-            return "Credenciales invalidas para el cliente " + client + ".";
-    }
-}
-
-/** Errores esperados del login: no se loguean ni llevan requestId. */
-function isExpectedLoginFailure(
-    reason: "connection_error" | "invalid_credentials" | "invalid_response" | "expired"
-): reason is "invalid_credentials" {
-    return reason === "invalid_credentials";
+function getLoginErrorMessage(client: string): string {
+    return "Credenciales invalidas para el cliente " + client + ".";
 }
 
 export async function POST(request: Request) : Promise<NextResponse<UserPostResponse | ErrorResponse>> {
@@ -74,21 +55,7 @@ export async function POST(request: Request) : Promise<NextResponse<UserPostResp
             })
         }
 
-        const message = getLoginErrorMessage(loginRes.reason, client);
-
-        if (isExpectedLoginFailure(loginRes.reason)) {
-            return errorJson(message, 401);
-        }
-
-        const loggedId = await logApiError({
-            route: ROUTE,
-            err: new Error(message),
-            client,
-            petition: 'POST',
-            requestId,
-            extra: { reason: loginRes.reason },
-        });
-        return errorJson(message, 500, loggedId);
+        return errorJson(getLoginErrorMessage(client ?? ""), 401);
     } catch(err){
         const loggedId = await logApiError({ route: ROUTE, err, client, petition: 'POST', requestId });
         if(err instanceof Error){

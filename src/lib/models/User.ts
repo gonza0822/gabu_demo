@@ -1,14 +1,11 @@
 import { usuariosModel } from '@/generated/prisma/models';
 import { getPrisma } from '@/lib/prisma/prisma';
-import {
-    getLoginExpirationSeconds,
-    validateUserLogin,
-    ValidateUserLoginErrorReason,
-} from '@/lib/auth/validateUserLogin';
+
+const SESSION_SECONDS = 60 * 60 * 24;
 
 type LoginResult =
     | { result: true; token: string; supervisor: boolean; expirationSeconds: number }
-    | { result: false; reason: ValidateUserLoginErrorReason | "expired" };
+    | { result: false; reason: "invalid_credentials" };
 
 class User {
     userName: string;
@@ -22,35 +19,24 @@ class User {
     }
 
     async login(): Promise<LoginResult> {
-        const apiLogin = await validateUserLogin(this.userName, this.password);
-
-        if (!apiLogin.ok) {
-            return {
-                result: false,
-                reason: apiLogin.reason,
-            };
-        }
-
-        const expirationSeconds = getLoginExpirationSeconds(apiLogin.expiracion);
-
-        if (expirationSeconds <= 0) {
-            return {
-                result: false,
-                reason: "expired",
-            };
-        }
-
         const prisma = getPrisma(this.client);
         const listUsers: usuariosModel[] = await prisma.usuarios.findMany();
         const matchedUser = listUsers.find(
-            (user) => this.userName.trim() === user.idUsuario
+            (user) => this.userName.trim() === user.idUsuario && this.password.trim() === user.clave
         );
+
+        if (!matchedUser) {
+            return {
+                result: false,
+                reason: "invalid_credentials",
+            };
+        }
 
         return {
             result: true,
-            token: apiLogin.token,
-            supervisor: !!matchedUser?.supervisor,
-            expirationSeconds,
+            token: Math.random().toString(36).substring(2),
+            supervisor: !!matchedUser.supervisor,
+            expirationSeconds: SESSION_SECONDS,
         };
     }
 }

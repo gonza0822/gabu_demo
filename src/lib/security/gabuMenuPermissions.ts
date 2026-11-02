@@ -1,13 +1,5 @@
-import { Prisma } from "@/generated/prisma/client";
-import { getPrisma } from "@/lib/prisma/prisma";
-import clients from "@/config/clients.json";
 import menuConfig from "@/config/menu.json";
 import type { Menu, MenuObj, Submenu } from "@/store/navSlice";
-
-/** apli_id_nr de GABU en [Database].dbo.aplicaciones */
-export const GABU_APLI_ID = 31;
-
-const BYPASS_USERS = new Set(["HOC"]);
 
 function allCatalogItemIds(catalog: Menu): number[] {
     return catalog.menu.flatMap((group) =>
@@ -15,17 +7,6 @@ function allCatalogItemIds(catalog: Menu): number[] {
             .map((item) => item.itemIdNr)
             .filter((id): id is number => typeof id === "number")
     );
-}
-
-function toItemId(value: unknown): number | null {
-    if (typeof value === "number" && Number.isFinite(value)) return value;
-    if (typeof value === "bigint") return Number(value);
-    if (value != null && typeof value === "object" && "toNumber" in value) {
-        const n = (value as { toNumber: () => number }).toNumber();
-        return Number.isFinite(n) ? n : null;
-    }
-    const n = Number(value);
-    return Number.isFinite(n) ? n : null;
 }
 
 export function getCatalogMenu(client: string): Menu | undefined {
@@ -98,34 +79,9 @@ export function mergeSessionOntoFiltered(filtered: Menu, sessionMenu: Menu | nul
     return merged;
 }
 
-export async function getAllowedGabuItemIds(userId: string, client?: string): Promise<Set<number>> {
+export async function getAllowedGabuItemIds(_userId: string, client?: string): Promise<Set<number>> {
     const catalog = getCatalogMenu(client || "Admagro") ?? (menuConfig as Menu[])[0];
-    const catalogIds = new Set(catalog ? allCatalogItemIds(catalog) : []);
-    const normalizedUser = userId.trim().toUpperCase();
-
-    if (BYPASS_USERS.has(normalizedUser)) {
-        return catalogIds;
-    }
-
-    const prismaClientName = client || clients[0]?.client;
-    if (!prismaClientName) {
-        return new Set();
-    }
-
-    const prisma = getPrisma(prismaClientName);
-    const rows = await prisma.$queryRaw<{ itemId: unknown }[]>(Prisma.sql`
-        SELECT CAST(perm_item_id_nr AS int) AS itemId
-        FROM [Database].dbo.permisos
-        WHERE LTRIM(RTRIM(perm_usua_id)) = ${userId.trim()}
-          AND perm_apli_id = ${GABU_APLI_ID}
-    `);
-
-    const allowed = new Set<number>();
-    for (const row of rows) {
-        const id = toItemId(row.itemId);
-        if (id != null) allowed.add(id);
-    }
-    return allowed;
+    return new Set(catalog ? allCatalogItemIds(catalog) : []);
 }
 
 export async function buildMenuForUser(
