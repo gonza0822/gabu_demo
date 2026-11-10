@@ -1,6 +1,6 @@
 [
     {
-        "client": "Admagro",
+        "client": "Demo",
         "dbHost": "localhost",
         "dbPort": 1433,
         "dbName": "PGI_ADMAGRO",
