@@ -28,6 +28,8 @@ export default function NavigationContainer({children} : {children : React.React
 
 
     useEffect(() => {
+        // El loader de login permanece hasta acá para evitar flash del formulario.
+        dispatch(authorizationActions.LogginIn({ isLogging: false }));
         try {
             const savedClient = window.localStorage.getItem("gabu-client");
             if (savedClient) {

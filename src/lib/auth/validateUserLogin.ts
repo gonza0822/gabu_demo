@@ -8,11 +8,12 @@ type ApiLoginResponse = {
 export type ValidateUserLoginErrorReason =
     | "connection_error"
     | "invalid_credentials"
-    | "invalid_response";
+    | "invalid_response"
+    | "auth_service_error";
 
 export type ValidateUserLoginResult =
-    | { ok: true; token: string; expiracion: string }
-    | { ok: false; reason: ValidateUserLoginErrorReason };
+    | { ok: true; token: string; expiracion: string; timingMs: { fetchMs: number; status: number } }
+    | { ok: false; reason: ValidateUserLoginErrorReason; timingMs: { fetchMs: number; status: number | null } };
 
 function resolveLoginUrl(loginUrl: string): string {
     try {
@@ -46,6 +47,21 @@ function parseApiLoginResponse(raw: string): ApiLoginResponse | null {
     }
 }
 
+/** Detecta rechazo de credenciales típico de ADM.Auth (400/401). */
+function isCredentialRejection(status: number, raw: string): boolean {
+    if (status === 401) return true;
+    if (status !== 400) return false;
+
+    const lower = raw.toLowerCase();
+    return (
+        lower.includes("loginincorrecto") ||
+        lower.includes("contraseña") ||
+        lower.includes("password") ||
+        lower.includes("credencial") ||
+        lower.includes("usuario o contraseña")
+    );
+}
+
 export function getLoginExpirationSeconds(expiracion: string): number {
     const expiresAt = new Date(expiracion).getTime();
 
@@ -62,6 +78,7 @@ export async function validateUserLogin(
     password: string
 ): Promise<ValidateUserLoginResult> {
     let response: Response;
+    const t0 = Date.now();
 
     try {
         response = await fetch(resolveLoginUrl(apiValidationUser.loginUrl), {
@@ -73,24 +90,44 @@ export async function validateUserLogin(
             body: JSON.stringify({ userName, password }),
         });
     } catch {
-        return { ok: false, reason: "connection_error" };
+        const fetchMs = Date.now() - t0;
+        console.log(`[login-timing] admAuth.fetch ERROR ms=${fetchMs}`);
+        return { ok: false, reason: "connection_error", timingMs: { fetchMs, status: null } };
     }
 
     const raw = await response.text();
+    const fetchMs = Date.now() - t0;
 
     if (!response.ok) {
-        return { ok: false, reason: "invalid_credentials" };
+        const reason = isCredentialRejection(response.status, raw)
+            ? "invalid_credentials"
+            : "auth_service_error";
+        console.log(
+            `[login-timing] admAuth.non_ok ms=${fetchMs} status=${response.status} reason=${reason} body=${raw.slice(0, 200)}`
+        );
+        return {
+            ok: false,
+            reason,
+            timingMs: { fetchMs, status: response.status },
+        };
     }
 
     const data = parseApiLoginResponse(raw);
 
     if (!data) {
-        return { ok: false, reason: "invalid_response" };
+        console.log(`[login-timing] admAuth.invalid_response ms=${fetchMs} body=${raw.slice(0, 200)}`);
+        return {
+            ok: false,
+            reason: "invalid_response",
+            timingMs: { fetchMs, status: response.status },
+        };
     }
 
+    console.log(`[login-timing] admAuth.ok ms=${fetchMs} status=${response.status}`);
     return {
         ok: true,
         token: data.token,
         expiracion: data.expiracion,
+        timingMs: { fetchMs, status: response.status },
     };
 }

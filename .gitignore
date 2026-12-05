@@ -13,6 +13,9 @@
 # testing
 /coverage
 .playwright-cli/
+/test-results/
+/playwright-report/
+/blob-report/
 /*.yaml
 /*.yml
 .testsprite/
