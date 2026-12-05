@@ -26,7 +26,7 @@ const authorizationSlice = createSlice({
             state.logged = true;
             state.user = action.payload.user;
             state.supervisor = action.payload.supervisor;
-            state.isLogging = false;
+            // isLogging se apaga al montar NavigationContainer (evita flash del form).
         },
         LogginIn(state: AuthorizationState, action: PayloadAction<{isLogging: boolean}>){
             state.isLogging = action.payload.isLogging;
