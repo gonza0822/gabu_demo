@@ -32,7 +32,6 @@ export async function POST(request: Request) : Promise<NextResponse<UserPostResp
     let client: string | undefined;
 
     try {
-        await new Promise(resolve => setTimeout(resolve, 2000));
         const body : UserPostRequest = await request.json();
         client = body.client;
         const { userName, password } = body;
