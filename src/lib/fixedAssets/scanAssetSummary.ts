@@ -14,7 +14,16 @@ export type InventarioBienRow = {
     fecEstado: string;
     fecEstadoLabel: string;
     idUsuario: string;
+    latitud: number | null;
+    longitud: number | null;
 };
+
+export function inventarioMapsUrl(latitud: number | null, longitud: number | null): string | null {
+    if (latitud == null || longitud == null) return null;
+    if (!Number.isFinite(latitud) || !Number.isFinite(longitud)) return null;
+    if (latitud < -90 || latitud > 90 || longitud < -180 || longitud > 180) return null;
+    return `https://www.google.com/maps?q=${latitud},${longitud}`;
+}
 
 function pick(row: Record<string, unknown>, names: string[]): unknown {
     for (const name of names) {

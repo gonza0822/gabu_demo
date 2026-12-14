@@ -8,7 +8,7 @@ import { authorizationActions } from "@/store/authorizationSlice";
 import { clearFixedAssetsBootstrapCache } from "@/lib/cache/fixedAssetsBootstrapCache";
 import { clearLibrosFormCache } from "@/lib/cache/librosFormCache";
 import AssetQrScanner from "./AssetQrScanner";
-import { buildAssetScanSummary, type AssetScanSummary, type InventarioBienRow } from "@/lib/fixedAssets/scanAssetSummary";
+import { buildAssetScanSummary, inventarioMapsUrl, type AssetScanSummary, type InventarioBienRow } from "@/lib/fixedAssets/scanAssetSummary";
 
 export default function MobileScanHub(): React.ReactElement {
     const dispatch = useDispatch();
@@ -17,7 +17,7 @@ export default function MobileScanHub(): React.ReactElement {
     const user = useSelector((state: RootState) => state.authorization.user);
     const [scanning, setScanning] = useState(false);
     const [loading, setLoading] = useState(false);
-    const [savingEstado, setSavingEstado] = useState(false);
+    const [confirmStep, setConfirmStep] = useState<"ubicacion" | "guardando" | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [summary, setSummary] = useState<AssetScanSummary | null>(null);
     const [lastEstado, setLastEstado] = useState<InventarioBienRow | null>(null);
@@ -89,18 +89,44 @@ export default function MobileScanHub(): React.ReactElement {
         }
     }
 
+    function readCurrentPosition(): Promise<{ latitud: number; longitud: number }> {
+        if (!window.isSecureContext || !navigator.geolocation) {
+            return Promise.reject(new Error("El navegador no permite la ubicación en este sitio. Sin eso no se puede actualizar el estado."));
+        }
+        return new Promise((resolve, reject) => {
+            navigator.geolocation.getCurrentPosition(
+                (position) => {
+                    resolve({
+                        latitud: position.coords.latitude,
+                        longitud: position.coords.longitude,
+                    });
+                },
+                (err) => {
+                    if (err.code === err.PERMISSION_DENIED) {
+                        reject(new Error("Para actualizar el estado tenés que permitir la ubicación."));
+                        return;
+                    }
+                    reject(new Error("No se pudo obtener la ubicación. Sin eso no se puede actualizar el estado."));
+                },
+                { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+            );
+        });
+    }
+
     async function confirmEstado() {
-        if (!summary || savingEstado) return;
-        setSavingEstado(true);
+        if (!summary || confirmStep) return;
+        setConfirmStep("ubicacion");
         setError(null);
         try {
+            const point = await readCurrentPosition();
+            setConfirmStep("guardando");
             const res = await fetch("/api/fixedAssets/inventario", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
                     petition: "Confirm",
                     client,
-                    data: { bienId: summary.bienId },
+                    data: { bienId: summary.bienId, latitud: point.latitud, longitud: point.longitud },
                 }),
             });
             const data = await res.json();
@@ -109,10 +135,10 @@ export default function MobileScanHub(): React.ReactElement {
                 return;
             }
             setLastEstado(data as InventarioBienRow);
-        } catch {
-            setError("No se pudo actualizar el estado.");
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "No se pudo actualizar el estado.");
         } finally {
-            setSavingEstado(false);
+            setConfirmStep(null);
         }
     }
 
@@ -189,6 +215,16 @@ export default function MobileScanHub(): React.ReactElement {
                                 <p className="mt-0.5 text-xs text-gabu-700">
                                     {lastEstado.fecEstadoLabel} · {lastEstado.idUsuario}
                                 </p>
+                                {inventarioMapsUrl(lastEstado.latitud, lastEstado.longitud) ? (
+                                    <a
+                                        href={inventarioMapsUrl(lastEstado.latitud, lastEstado.longitud) ?? undefined}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="mt-2 inline-block text-sm font-medium text-gabu-900 underline"
+                                    >
+                                        Ver en Google Maps
+                                    </a>
+                                ) : null}
                             </div>
                         ) : null}
                         {error ? (
@@ -199,13 +235,13 @@ export default function MobileScanHub(): React.ReactElement {
                         <div className="mt-auto flex flex-col gap-3 pt-6">
                             <button
                                 type="button"
-                                disabled={savingEstado}
+                                disabled={confirmStep != null}
                                 onClick={() => {
                                     void confirmEstado();
                                 }}
                                 className="min-h-12 w-full rounded-xl bg-gabu-900 px-4 text-base font-semibold text-gabu-100 transition-colors duration-200 hover:bg-gabu-700 disabled:opacity-60 cursor-pointer"
                             >
-                                {savingEstado ? "Guardando…" : "Actualizar estado"}
+                                {confirmStep === "ubicacion" ? "Obteniendo ubicación…" : confirmStep === "guardando" ? "Guardando…" : "Actualizar estado"}
                             </button>
                             <button
                                 type="button"

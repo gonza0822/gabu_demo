@@ -31,6 +31,7 @@ import { formatApiErrorFromBody, formatApiErrorMessage } from "@/lib/logger/apiE
 import { formatValueToMmYyyy } from "@/util/date/parseDate";
 import AssetChargesGrid from "@/components/fixedAssets/AssetChargesGrid";
 import AssetQrModal from "@/components/fixedAssets/AssetQrModal";
+import { inventarioMapsUrl, type InventarioBienRow } from "@/lib/fixedAssets/scanAssetSummary";
 
 type AbmDatosGeneralesData = {
     plants: { key: string; value: string }[];
@@ -157,6 +158,7 @@ export default function AbmFixedAsset({ bienId, consultMode: consultModeProp, cl
     const [librosData, setLibrosData] = useState<AbmLibrosData | null>(null);
     const [bienData, setBienData] = useState<{ [key: string]: unknown } | null>(null);
     const [bienDataLoading, setBienDataLoading] = useState(false);
+    const [ultimoRecuento, setUltimoRecuento] = useState<InventarioBienRow | null>(null);
     const [cabeceraInitialValues, setCabeceraInitialValues] = useState<Record<string, string>>({});
     const [librosLoading, setLibrosLoading] = useState(true);
 
@@ -279,6 +281,39 @@ export default function AbmFixedAsset({ bienId, consultMode: consultModeProp, cl
     useEffect(() => {
         if (bienId) fetchBienData();
     }, [bienId, fetchBienData]);
+
+    useEffect(() => {
+        if (!client || !bienId || cloneMode || altaAgregadoMode || simulationOnly) {
+            setUltimoRecuento(null);
+            return;
+        }
+        let cancelled = false;
+        (async () => {
+            try {
+                const res = await fetch("/api/fixedAssets/inventario", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        petition: "GetLast",
+                        client,
+                        data: { bienId },
+                    }),
+                });
+                const data = await res.json();
+                if (cancelled) return;
+                if (!res.ok) {
+                    setUltimoRecuento(null);
+                    return;
+                }
+                setUltimoRecuento((data?.last as InventarioBienRow | null) ?? null);
+            } catch {
+                if (!cancelled) setUltimoRecuento(null);
+            }
+        })();
+        return () => {
+            cancelled = true;
+        };
+    }, [client, bienId, cloneMode, altaAgregadoMode, simulationOnly]);
 
     const fetchDatosGenerales = useCallback(async () => {
         if (!client) return;
@@ -1437,6 +1472,28 @@ export default function AbmFixedAsset({ bienId, consultMode: consultModeProp, cl
                         <p className="text-xl text-gabu-100">Datos generales</p>
                         <Excel style="absolute -right-5 mr-10 cursor-pointer h-6 w-6 fill-current text-gabu-300" onClick={() => {}} />
                     </div>
+                    {ultimoRecuento ? (
+                        <p className="px-5 pb-2 text-center text-xs font-normal text-gabu-300">
+                            Último recuento: {ultimoRecuento.estado === "correcto" ? "Estado correcto" : ultimoRecuento.estado}
+                            {" · "}
+                            {ultimoRecuento.fecEstadoLabel}
+                            {" · "}
+                            {ultimoRecuento.idUsuario}
+                            {inventarioMapsUrl(ultimoRecuento.latitud, ultimoRecuento.longitud) ? (
+                                <>
+                                    {" · "}
+                                    <a
+                                        href={inventarioMapsUrl(ultimoRecuento.latitud, ultimoRecuento.longitud) ?? undefined}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-gabu-100 underline"
+                                    >
+                                        Ver en Google Maps
+                                    </a>
+                                </>
+                            ) : null}
+                        </p>
+                    ) : null}
                     <div className="flex flex-col gap-1 w-full px-5 mb-5 relative">
                         <label className="text-gabu-100 text-xs font-normal">{cabFieldLabel('descripcion', 'Descripcion')}</label>
                         <textarea

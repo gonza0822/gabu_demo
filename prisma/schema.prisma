@@ -4700,4 +4700,6 @@ model inventarioBien {
   estado    String   @db.NVarChar(20)
   fecEstado DateTime @db.DateTime
   idUsuario String   @db.NVarChar(15)
+  latitud   Float?
+  longitud  Float?
 }

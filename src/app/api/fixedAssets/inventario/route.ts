@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import InventarioBien from "@/lib/models/fixedAssets/InventarioBien";
+import InventarioBien, { parseInventarioCoords } from "@/lib/models/fixedAssets/InventarioBien";
 import type { InventarioBienRow } from "@/lib/fixedAssets/scanAssetSummary";
 import { createRequestId, errorJson, logApiError } from "@/lib/logger";
 import { getSessionValue } from "@/lib/session/sessionStore";
@@ -7,7 +7,11 @@ import { getSessionValue } from "@/lib/session/sessionStore";
 type ErrorResponse = { message: string; status: number; requestId?: string };
 
 type GetLastRequest = { petition: "GetLast"; client: string; data: { bienId: string } };
-type ConfirmRequest = { petition: "Confirm"; client: string; data: { bienId: string } };
+type ConfirmRequest = {
+    petition: "Confirm";
+    client: string;
+    data: { bienId: string; latitud: number; longitud: number };
+};
 type UserPostRequest = GetLastRequest | ConfirmRequest;
 
 const ROUTE = "/api/fixedAssets/inventario";
@@ -41,8 +45,17 @@ export async function POST(
         switch (petition) {
             case "GetLast":
                 return NextResponse.json({ last: await model.getLast(bienId) });
-            case "Confirm":
-                return NextResponse.json(await model.confirm(bienId));
+            case "Confirm": {
+                try {
+                    const point = parseInventarioCoords(body.data?.latitud, body.data?.longitud);
+                    return NextResponse.json(await model.confirm(bienId, point));
+                } catch (err) {
+                    if (err instanceof Error && err.message === "Para actualizar el estado hace falta la ubicación.") {
+                        return errorJson(err.message, 400, requestId);
+                    }
+                    throw err;
+                }
+            }
             default:
                 return errorJson("Petición inválida.", 400, requestId);
         }
