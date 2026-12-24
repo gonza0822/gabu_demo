@@ -13,6 +13,14 @@ export type ChargesFilterValues = {
     assetStatus: "all" | "withAsset" | "withoutAsset";
 };
 
+export const DEFAULT_CHARGES_ASSET_STATUS: ChargesFilterValues["assetStatus"] = "withoutAsset";
+
+export const DEFAULT_CHARGES_FILTERS: ChargesFilterValues = {
+    period: "",
+    cdobra: "",
+    assetStatus: DEFAULT_CHARGES_ASSET_STATUS,
+};
+
 function toYyyymm(value: unknown): string {
     if (value == null) return "";
     if (value instanceof Date) {
@@ -51,7 +59,9 @@ export default function ChargesFilterModal({
     ];
     const [period, setPeriod] = useState(initialFilters.period);
     const [cdobra, setCdobra] = useState(initialFilters.cdobra);
-    const [assetStatus, setAssetStatus] = useState<ChargesFilterValues["assetStatus"]>(initialFilters.assetStatus ?? "all");
+    const [assetStatus, setAssetStatus] = useState<ChargesFilterValues["assetStatus"]>(
+        initialFilters.assetStatus ?? DEFAULT_CHARGES_ASSET_STATUS
+    );
     const [periodError, setPeriodError] = useState<string | null>(null);
     const [cdobraError, setCdobraError] = useState<string | null>(null);
     const [defaultPeriod, setDefaultPeriod] = useState("");
@@ -60,7 +70,7 @@ export default function ChargesFilterModal({
         if (!isOpen) return;
         setPeriod(initialFilters.period);
         setCdobra(initialFilters.cdobra);
-        setAssetStatus(initialFilters.assetStatus ?? "all");
+        setAssetStatus(initialFilters.assetStatus ?? DEFAULT_CHARGES_ASSET_STATUS);
         setPeriodError(null);
         setCdobraError(null);
     }, [isOpen, initialFilters.period, initialFilters.cdobra, initialFilters.assetStatus]);
@@ -125,7 +135,11 @@ export default function ChargesFilterModal({
 
     const handleSearch = () => {
         if (!validate()) return;
-        onSearch({ period: period.trim(), cdobra: cdobra.trim(), assetStatus: assetStatus ?? "all" });
+        onSearch({
+            period: period.trim(),
+            cdobra: cdobra.trim(),
+            assetStatus: assetStatus ?? DEFAULT_CHARGES_ASSET_STATUS,
+        });
         onClose();
     };
 
@@ -133,8 +147,8 @@ export default function ChargesFilterModal({
         event: React.MouseEvent<HTMLLIElement>,
         ref: React.RefObject<HTMLSpanElement | null>
     ) => {
-        const key = ((event.currentTarget.dataset.key ?? "all") as ChargesFilterValues["assetStatus"]);
-        const text = event.currentTarget.textContent ?? "Todos";
+        const key = ((event.currentTarget.dataset.key ?? DEFAULT_CHARGES_ASSET_STATUS) as ChargesFilterValues["assetStatus"]);
+        const text = event.currentTarget.textContent ?? "Cargos pendientes";
         if (ref.current) {
             ref.current.textContent = text;
             ref.current.dataset.key = key;

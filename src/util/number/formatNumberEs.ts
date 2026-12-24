@@ -102,21 +102,22 @@ function valueToDisplayString(value: unknown): string {
 }
 
 /**
- * Importes como Administrar (es-AR, 2 decimales). Códigos, comprobante y proyecto
- * se muestran sin decimales de moneda. Los Decimal de Prisma no se muestran como [object Object].
+ * Importes como Administrar (es-AR, 2 decimales). Cantidad usa punto de miles y coma decimal
+ * sin forzar dos decimales. Códigos, comprobante y proyecto se muestran sin formato de importe.
+ * Los Decimal de Prisma no se muestran como [object Object].
  */
 export function formatManageGridCell(value: unknown, columnId: string): string {
     if (value == null || value === "") return "";
     if (isBusinessCodeColumn(columnId)) {
         return valueToDisplayString(value);
     }
-    if (isLikelyNumericField(columnId)) {
-        const numeric = toFiniteNumber(value);
-        if (numeric != null) {
-            const isIndice = columnId.toLowerCase().includes("indice");
-            if (isIndice) return formatNumberEs(numeric, 7, 7);
-            return formatNumberEs(numeric, 2, 2);
-        }
+    const numeric = toFiniteNumber(value);
+    const column = columnId.toLowerCase();
+    const isCantidad = column.includes("cantidad");
+    if (numeric != null && (isLikelyNumericField(columnId) || isCantidad)) {
+        if (column.includes("indice")) return formatNumberEs(numeric, 7, 7);
+        if (isCantidad && !isLikelyNumericField(columnId)) return formatNumberEs(numeric, 0, 8);
+        return formatNumberEs(numeric, 2, 2);
     }
     return valueToDisplayString(value);
 }

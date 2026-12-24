@@ -30,7 +30,11 @@ import Checked from "@/components/svg/Checked";
 import Button from "@/components/ui/Button";
 import Select from "@/components/ui/Select";
 import Alert from "@/components/ui/Alert";
-import ChargesFilterModal, { ChargesFilterValues } from "@/components/investments/ChargesFilterModal";
+import ChargesFilterModal, {
+    ChargesFilterValues,
+    DEFAULT_CHARGES_ASSET_STATUS,
+    DEFAULT_CHARGES_FILTERS,
+} from "@/components/investments/ChargesFilterModal";
 import ChargesTransferModal from "@/components/investments/ChargesTransferModal";
 import Skeleton from "react-loading-skeleton";
 import "react-loading-skeleton/dist/skeleton.css";
@@ -228,7 +232,7 @@ export default function InvestmentsGrid({ type }: { type: InvestmentType }): Rea
     const [isChargeFilterModalOpen, setIsChargeFilterModalOpen] = useState(false);
     const [isChargeTransferModalOpen, setIsChargeTransferModalOpen] = useState(false);
     const [isChargeTransferSimulationModalOpen, setIsChargeTransferSimulationModalOpen] = useState(false);
-    const [chargeFilters, setChargeFilters] = useState<ChargesFilterValues>({ period: "", cdobra: "", assetStatus: "all" });
+    const [chargeFilters, setChargeFilters] = useState<ChargesFilterValues>(DEFAULT_CHARGES_FILTERS);
     const [selectionErrorMessage, setSelectionErrorMessage] = useState<string | null>(null);
     const [showSelectionErrorAlert, setShowSelectionErrorAlert] = useState(false);
     const [chargeContextMenu, setChargeContextMenu] = useState<{ rowId: string; x: number; y: number } | null>(null);
@@ -283,7 +287,7 @@ export default function InvestmentsGrid({ type }: { type: InvestmentType }): Rea
 
     useEffect(() => {
         if (type !== "charges") {
-            setChargeFilters({ period: "", cdobra: "", assetStatus: "all" });
+            setChargeFilters(DEFAULT_CHARGES_FILTERS);
             setIsChargeFilterModalOpen(false);
             setChargeContextMenu(null);
         }
@@ -625,7 +629,13 @@ export default function InvestmentsGrid({ type }: { type: InvestmentType }): Rea
     const hasActiveChargeFilters = useMemo(() => {
         if (type !== "charges") return false;
         if (searchValue.trim() !== "") return true;
-        if (chargeFilters.period.trim() !== "" || chargeFilters.cdobra.trim() !== "" || chargeFilters.assetStatus !== "all") return true;
+        if (
+            chargeFilters.period.trim() !== "" ||
+            chargeFilters.cdobra.trim() !== "" ||
+            chargeFilters.assetStatus !== DEFAULT_CHARGES_ASSET_STATUS
+        ) {
+            return true;
+        }
         return Object.keys(columnFilters).length > 0;
     }, [type, searchValue, chargeFilters, columnFilters]);
 
@@ -634,7 +644,7 @@ export default function InvestmentsGrid({ type }: { type: InvestmentType }): Rea
         if (searchDebounceRef.current) clearTimeout(searchDebounceRef.current);
         if (searchInputRef.current) searchInputRef.current.value = "";
         setSearchValue("");
-        setChargeFilters({ period: "", cdobra: "", assetStatus: "all" });
+        setChargeFilters(DEFAULT_CHARGES_FILTERS);
         setColumnFilters({});
         setColumnFilterColumnId(null);
         setClosingColumnId(null);
@@ -944,7 +954,7 @@ export default function InvestmentsGrid({ type }: { type: InvestmentType }): Rea
                 client={client}
                 initialFilters={chargeFilters}
                 onSearch={(filters) => {
-                    setChargeFilters({ ...filters, assetStatus: filters.assetStatus ?? "all" });
+                    setChargeFilters({ ...filters, assetStatus: filters.assetStatus ?? DEFAULT_CHARGES_ASSET_STATUS });
                     setPagination((p) => ({ ...p, pageIndex: 0 }));
                 }}
             />

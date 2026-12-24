@@ -337,7 +337,7 @@ class Investments {
                     WHERE ${this.sqlChargeRelaMatch("r", "c")}
                 ) THEN 1 ELSE 0 END AS __chargeBlockedFlag
              FROM [dbo].[cargosmagic] c
-             ORDER BY [cdobra] ASC, [feccbt] ASC`
+             ORDER BY [cdobra] DESC, [feccbt] DESC`
         );
     }
 
@@ -401,7 +401,7 @@ class Investments {
                       AND r.idsubtra = ${this.sqlLiteral(idSubtra)}
                       AND r.idsufijo = ${this.sqlLiteral(idSufijo)}
                  )
-                 ORDER BY c.cdobra ASC, c.feccbt ASC`
+                 ORDER BY c.cdobra DESC, c.feccbt DESC`
             ),
             this.prisma.converField.findMany({
                 where: { IdTabla: TABLE_ID_BY_TYPE.charges },

@@ -154,9 +154,15 @@ class Home {
         const amefieCol = pickColumn(["amefieactual"]);
         const ampefeCol = pickColumn(["ampefeactual"]);
 
-        const tipproCond = tipproCol ? `LOWER(COALESCE(${tipproCol}, '')) = 's'` : "1 = 0";
-        const fecoriCond = fecoriCol ? `${fecoriCol} >= '${fecini.toISOString()}'` : "1 = 0";
-        const fecbajCond = fecbajCol ? `${fecbajCol} >= '${fecini.toISOString()}'` : "1 = 0";
+        const feciniIso = fecini.toISOString();
+        const fecbajVigenteCond = fecbajCol
+            ? `(${fecbajCol} IS NULL OR ${fecbajCol} >= '${feciniIso}')`
+            : "1 = 1";
+        const tipproCond = tipproCol
+            ? `LOWER(COALESCE(${tipproCol}, '')) = 's' AND ${fecbajVigenteCond}`
+            : "1 = 0";
+        const fecoriCond = fecoriCol ? `${fecoriCol} >= '${feciniIso}'` : "1 = 0";
+        const fecbajCond = fecbajCol ? `${fecbajCol} >= '${feciniIso}'` : "1 = 0";
         const amount = (column: string | null) => (column ? `COALESCE(${column}, 0)` : "0");
 
         const rows = await this.prisma.$queryRawUnsafe<AggregateRow[]>(
